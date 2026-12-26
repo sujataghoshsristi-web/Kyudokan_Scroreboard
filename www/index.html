@@ -2,6 +2,784 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Bengal Budo 2026 - Kyudokan Bengal Scoreboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #1c1d1f;
+      --ao-bg: #113c6b;
+      --ao-btn: #256ba8;
+      --ao-btn-active: #1a4d7c;
+      --aka-bg: #9f1b24;
+      --aka-btn: #dc3644;
+      --aka-btn-active: #aa2430;
+      --gold: #e4c475;
+      --white: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-dark);
+      color: var(--white);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    input {
+      user-select: text;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100dvh;
+    }
+
+    /* ---------- HEADER / TIMER ---------- */
+    .top-bar {
+      background: var(--bg-dark);
+      padding: calc(10px + env(safe-area-inset-top)) 14px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+      position: relative;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .top-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .icon-btn {
+      background: transparent;
+      border: none;
+      color: #a9aeb6;
+      font-size: 26px;
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+
+    .icon-btn:active {
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-align: center;
+    }
+
+    .brand img {
+      width: 40px;
+      height: 40px;
+      object-fit: contain;
+      border-radius: 50%;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--gold);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+    }
+
+    .brand-sub {
+      font-size: 10px;
+      font-weight: 600;
+      color: #cfd3d8;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .timer-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      width: 100%;
+    }
+
+    .time-adj {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: none;
+      background: #4e5054;
+      color: #fff;
+      font-size: 26px;
+      font-weight: 500;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .time-adj:active {
+      background: #676a70;
+    }
+
+    .timer-display {
+      font-size: 48px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 2px;
+      min-width: 150px;
+      text-align: center;
+    }
+
+    .timer-display.warning {
+      color: #ffca2c;
+    }
+
+    .timer-display.ended {
+      color: #ff5b5b;
+    }
+
+    .action-row {
+      display: flex;
+      gap: 8px;
+      width: 90%;
+      max-width: 340px;
+      justify-content: center;
+    }
+
+    .start-btn {
+      flex: 1;
+      height: 42px;
+      border-radius: 10px;
+      border: none;
+      background: #ffffff;
+      color: #1c1d1f;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    }
+
+    .start-btn.running {
+      background: #ffd166;
+      color: #1c1d1f;
+    }
+
+    .save-end-btn {
+      height: 42px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: 1px solid var(--gold);
+      background: rgba(228, 196, 117, 0.15);
+      color: var(--gold);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .save-end-btn:active {
+      background: var(--gold);
+      color: #111;
+    }
+
+    /* ---------- SCOREBOARD SPLIT ---------- */
+    .board {
+      flex: 1;
+      display: flex;
+      flex-direction: row;
+      width: 100%;
+      min-height: 0;
+    }
+
+    .panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 10px calc(16px + env(safe-area-inset-bottom));
+      min-height: 0;
+    }
+
+    .panel.ao { background: var(--ao-bg); }
+    .panel.aka { background: var(--aka-bg); }
+
+    .competitor-name {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-align: center;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .competitor-tag {
+      font-size: 11px;
+      font-weight: 700;
+      opacity: 0.85;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .score {
+      font-size: clamp(60px, 13vh, 106px);
+      font-weight: 700;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      margin: 2px 0;
+    }
+
+    .senshu-btn {
+      width: 88%;
+      max-width: 210px;
+      padding: 10px 0;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      background: #ffffff;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      cursor: pointer;
+      text-transform: uppercase;
+    }
+
+    .ao .senshu-btn { color: var(--ao-btn); }
+    .aka .senshu-btn { color: var(--aka-btn); }
+
+    .senshu-btn.active {
+      background: var(--gold);
+      color: #111;
+      border-color: #fff;
+      box-shadow: 0 0 12px rgba(228, 196, 117, 0.7);
+    }
+
+    .score-buttons {
+      width: 90%;
+      max-width: 220px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .pt-btn {
+      width: 100%;
+      padding: 11px 0;
+      border: none;
+      border-radius: 10px;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      cursor: pointer;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    .ao .pt-btn { background: var(--ao-btn); }
+    .ao .pt-btn:active { background: var(--ao-btn-active); }
+    .aka .pt-btn { background: var(--aka-btn); }
+    .aka .pt-btn:active { background: var(--aka-btn-active); }
+
+    .penalties {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .penalty-row {
+      display: flex;
+      gap: 6px;
+      justify-content: center;
+    }
+
+    .pen-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.85);
+      background: transparent;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .pen-btn.active {
+      background: #ffffff;
+      color: #1c1d1f;
+      border-color: var(--gold);
+    }
+
+    /* ---------- LANDSCAPE ORIENTATION ---------- */
+    @media (orientation: landscape) {
+      .top-bar {
+        flex-direction: row;
+        padding: 6px 14px;
+        gap: 10px;
+      }
+
+      .top-row {
+        width: auto;
+        gap: 8px;
+      }
+
+      .brand img {
+        width: 34px;
+        height: 34px;
+      }
+
+      .timer-controls {
+        width: auto;
+        gap: 8px;
+      }
+
+      .timer-display {
+        font-size: 32px;
+        min-width: 104px;
+      }
+
+      .time-adj {
+        width: 34px;
+        height: 34px;
+        font-size: 20px;
+      }
+
+      .action-row {
+        width: auto;
+      }
+
+      .start-btn {
+        width: 96px;
+        height: 36px;
+        font-size: 13px;
+      }
+
+      .save-end-btn {
+        height: 36px;
+        font-size: 11px;
+        padding: 0 10px;
+      }
+
+      .panel {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: auto auto auto;
+        align-items: center;
+        justify-items: center;
+        padding: 8px 12px;
+        gap: 4px 10px;
+      }
+
+      .panel-header {
+        grid-column: 1 / 2;
+        grid-row: 1 / 4;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        width: 100%;
+      }
+
+      .score {
+        font-size: clamp(50px, 21vh, 92px);
+        margin: 0;
+      }
+
+      .score-buttons {
+        grid-column: 2 / 3;
+        grid-row: 1 / 3;
+        width: 100%;
+        max-width: 220px;
+        gap: 6px;
+        margin-top: 0;
+      }
+
+      .pt-btn {
+        padding: 8px 0;
+        font-size: 14px;
+      }
+
+      .penalties {
+        grid-column: 2 / 3;
+        grid-row: 3 / 4;
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 5px;
+        margin-top: 4px;
+      }
+
+      .penalty-row {
+        gap: 5px;
+      }
+
+      .pen-btn {
+        width: 36px;
+        height: 36px;
+        font-size: 11px;
+      }
+    }
+
+    /* ---------- MODALS ---------- */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: #25272b;
+      color: #fff;
+      width: 100%;
+      max-width: 370px;
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+
+    .modal h2 {
+      font-size: 18px;
+      color: var(--gold);
+    }
+
+    .setting-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .setting-group label {
+      font-size: 13px;
+      color: #cfd3d8;
+      font-weight: 600;
+    }
+
+    .text-input {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 8px;
+      border: 1px solid #4e5054;
+      background: #1c1d1f;
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+    }
+
+    .text-input:focus {
+      border-color: var(--gold);
+    }
+
+    .preset-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .preset-btn {
+      flex: 1;
+      padding: 8px 0;
+      border-radius: 8px;
+      border: 1px solid #4e5054;
+      background: #35373c;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .preset-btn:active {
+      background: var(--gold);
+      color: #111;
+    }
+
+    .export-btn {
+      width: 100%;
+      padding: 11px;
+      border-radius: 8px;
+      border: none;
+      background: #1d6f42;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .export-btn:active {
+      background: #155332;
+    }
+
+    .danger-btn {
+      width: 100%;
+      padding: 9px;
+      border-radius: 8px;
+      border: 1px solid #dc3644;
+      background: transparent;
+      color: #ff6b77;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .file-input {
+      font-size: 12px;
+      color: #cfd3d8;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .btn-primary {
+      padding: 12px 18px;
+      border-radius: 8px;
+      border: none;
+      background: var(--gold);
+      color: #111;
+      font-weight: 800;
+      cursor: pointer;
+      width: 100%;
+      font-size: 15px;
+    }
+
+    .btn-close {
+      padding: 8px 18px;
+      border-radius: 8px;
+      border: none;
+      background: var(--gold);
+      color: #111;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .error-msg {
+      color: #ff6b77;
+      font-size: 12px;
+      min-height: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Header & Timer -->
+    <header class="top-bar">
+      <div class="top-row">
+        <button type="button" class="icon-btn" id="resetBtn" title="New Match / Reset" aria-label="New Match" onclick="resetMatch()">&#8634;</button>
+        <div class="brand">
+          <img id="eventLogo" src="Kyudokan Logo BG Removed.png" alt="Kyudokan Bengal Logo" />
+          <div class="brand-text">
+            <span class="brand-title">Bengal Budo 2026</span>
+            <span class="brand-sub">Kyudokan Bengal • Dec 27</span>
+          </div>
+        </div>
+        <button type="button" class="icon-btn" id="settingsBtn" title="Settings & Export" aria-label="Settings" onclick="openSettings()">&#9881;</button>
+      </div>
+
+      <div class="timer-controls">
+        <button type="button" class="time-adj" id="minusTimeBtn" aria-label="Subtract 15 seconds" onclick="adjustTime(-15)">&minus;</button>
+        <div class="timer-display" id="timerDisplay">01:00</div>
+        <button type="button" class="time-adj" id="plusTimeBtn" aria-label="Add 15 seconds" onclick="adjustTime(15)">+</button>
+      </div>
+
+      <div class="action-row">
+        <button type="button" class="start-btn" id="startStopBtn" onclick="toggleTimer()">START</button>
+        <button type="button" class="save-end-btn" id="endSaveBtn" title="Finish and save match" onclick="saveAndStop()">SAVE</button>
+      </div>
+    </header>
+
+    <!-- Scoreboard Split -->
+    <main class="board">
+      <!-- AO (Blue) -->
+      <section class="panel ao">
+        <div class="panel-header">
+          <div class="competitor-tag">AO (Blue)</div>
+          <div class="competitor-name" id="aoNameDisplay">AO</div>
+          <div class="score" id="aoScore">0</div>
+          <button type="button" class="senshu-btn" id="aoSenshu" onclick="toggleSenshu('ao')">SENSHU</button>
+        </div>
+
+        <div class="score-buttons">
+          <button type="button" class="pt-btn" onclick="changeScore('ao', 1)">YUKO</button>
+          <button type="button" class="pt-btn" onclick="changeScore('ao', 2)">WAZA-ARI</button>
+          <button type="button" class="pt-btn" onclick="changeScore('ao', 3)">IPPON</button>
+          <button type="button" class="pt-btn" onclick="changeScore('ao', -1)">-1</button>
+        </div>
+
+        <div class="penalties" id="aoPenalties">
+          <div class="penalty-row">
+            <button type="button" class="pen-btn" onclick="togglePen(this)">CH1</button>
+            <button type="button" class="pen-btn" onclick="togglePen(this)">CH2</button>
+            <button type="button" class="pen-btn" onclick="togglePen(this)">CH3</button>
+          </div>
+          <div class="penalty-row">
+            <button type="button" class="pen-btn" onclick="togglePen(this)">HC</button>
+            <button type="button" class="pen-btn" onclick="togglePen(this)">H</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- AKA (Red) -->
+      <section class="panel aka">
+        <div class="panel-header">
+          <div class="competitor-tag">AKA (Red)</div>
+          <div class="competitor-name" id="akaNameDisplay">AKA</div>
+          <div class="score" id="akaScore">0</div>
+          <button type="button" class="senshu-btn" id="akaSenshu" onclick="toggleSenshu('aka')">SENSHU</button>
+        </div>
+
+        <div class="score-buttons">
+          <button type="button" class="pt-btn" onclick="changeScore('aka', 1)">YUKO</button>
+          <button type="button" class="pt-btn" onclick="changeScore('aka', 2)">WAZA-ARI</button>
+          <button type="button" class="pt-btn" onclick="changeScore('aka', 3)">IPPON</button>
+          <button type="button" class="pt-btn" onclick="changeScore('aka', -1)">-1</button>
+        </div>
+
+        <div class="penalties" id="akaPenalties">
+          <div class="penalty-row">
+            <button type="button" class="pen-btn" onclick="togglePen(this)">CH1</button>
+            <button type="button" class="pen-btn" onclick="togglePen(this)">CH2</button>
+            <button type="button" class="pen-btn" onclick="togglePen(this)">CH3</button>
+          </div>
+          <div class="penalty-row">
+            <button type="button" class="pen-btn" onclick="togglePen(this)">HC</button>
+            <button type="button" class="pen-btn" onclick="togglePen(this)">H</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Player Entry Modal -->
+  <div class="modal-backdrop open" id="playerModal">
+    <div class="modal">
+      <h2>New Match – Enter Players</h2>
+      <div class="setting-group">
+        <label for="aoInput">AO (Blue) Player Name</label>
+        <input type="text" id="aoInput" class="text-input" placeholder="Enter AO player name" />
+      </div>
+      <div class="setting-group">
+        <label for="akaInput">AKA (Red) Player Name</label>
+        <input type="text" id="akaInput" class="text-input" placeholder="Enter AKA player name" />
+      </div>
+      <div class="error-msg" id="playerError"></div>
+      <button type="button" class="btn-primary" id="confirmPlayersBtn" onclick="confirmPlayers()">Start Match</button>
+    </div>
+  </div>
+
+  <!-- Settings & Export Modal -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <h2>Settings & Match History</h2>
+
+      <div class="setting-group">
+        <label>Default Match Duration</label>
+        <div class="preset-row">
+          <button type="button" class="preset-btn" onclick="setDuration(60)">1:00</button>
+          <button type="button" class="preset-btn" onclick="setDuration(90)">1:30</button>
+          <button type="button" class="preset-btn" onclick="setDuration(120)">2:00</button>
+          <button type="button" class="preset-btn" onclick="setDuration(180)">3:00</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <label id="historyCountLabel">Saved Matches: 0</label>
+        <button type="button" class="export-btn" id="exportXlsxBtn" onclick="exportScores()">Export All Scores (.xlsx / CSV)</button>
+        <button type="button" class="danger-btn" id="clearHistoryBtn" onclick="clearHistory()">Clear Saved History</button>
+      </div>
+
+      <div class="setting-group">
+        <label>Upload Custom Logo (saves locally)</label>
+        <input type="file" accept="image/*" class="file-input" id="logoUpload" onchange="handleLogoUpload(event)" />
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-close" id="closeSettingsBtn" onclick="closeSettings()">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let defaultDuration = 60;
+    let timeLeft = defaultDuration;
+    let timerInterval = null;
+    let scores = { ao: 0, aka: 0 };
+    let players = { ao: '', aka: '' };
+    let matchReady = false;
+    let matchSaved = false;
+    let memoryHistory = [];
+
+    const HISTORY_KEY = 'kyudokan_match_history';
+
+    const timerDisplay = document.getElementById('timerDisplay');
+    const startStopBtn = document.getElementById('startStopBtn');
+    const eventLogo = document.getElementById('eventLogo');
+    const playerModal = document.getElementById('playerModal');
+    const aoInput = document.getElementById('aoInput');
+    const akaInput = document.getElementById('akaInput');
+    const playerError = document.getElementById('playerError');
+    const settingsModal = document.getElementById('settingsModal');
+    const historyCountLabel = document.getElementById('historyCountLabel');
+
+    function safeStorageGet(key) {
+      try { return localStorage.getItem(key); } catch (e) { return null; }
+    }
+
+    function safeStorageSet(key, val) {
+      try { localStorage.setItem(key, val); } catch<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
