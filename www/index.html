@@ -5,6 +5,420 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
+  <title>Bengal 2026 - Kyudokan Bengal Scoreboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #1c1d1f;
+      --ao-bg: #113c6b;
+      --ao-btn: #256ba8;
+      --ao-btn-active: #1a4d7c;
+      --aka-bg: #9f1b24;
+      --aka-btn: #dc3644;
+      --aka-btn-active: #aa2430;
+      --gold: #e4c475;
+      --white: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-dark);
+      color: var(--white);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    input { user-select: text; }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100dvh;
+    }
+
+    .top-bar {
+      background: var(--bg-dark);
+      padding: calc(10px + env(safe-area-inset-top)) 14px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .top-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .icon-btn {
+      background: transparent;
+      border: none;
+      color: #a9aeb6;
+      font-size: 26px;
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-align: center;
+    }
+
+    .brand img {
+      width: 40px;
+      height: 40px;
+      object-fit: contain;
+      border-radius: 50%;
+    }
+
+    .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+    .brand-title { font-size: 14px; font-weight: 800; color: var(--gold); letter-spacing: 0.8px; text-transform: uppercase; }
+    .brand-sub { font-size: 10px; font-weight: 600; color: #cfd3d8; letter-spacing: 0.5px; text-transform: uppercase; }
+
+    .timer-controls { display: flex; align-items: center; justify-content: center; gap: 18px; width: 100%; }
+    .time-adj { width: 42px; height: 42px; border-radius: 50%; border: none; background: #4e5054; color: #fff; font-size: 26px; cursor: pointer; }
+    .timer-display { font-size: 48px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 150px; text-align: center; }
+    .timer-display.warning { color: #ffca2c; }
+    .timer-display.ended { color: #ff5b5b; }
+
+    .action-row { display: flex; gap: 8px; width: 90%; max-width: 340px; justify-content: center; }
+    .start-btn { flex: 1; height: 42px; border-radius: 10px; border: none; background: #fff; color: #1c1d1f; font-size: 15px; font-weight: 800; text-transform: uppercase; cursor: pointer; }
+    .start-btn.running { background: #ffd166; }
+    .save-end-btn { height: 42px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--gold); background: rgba(228,196,117,0.15); color: var(--gold); font-size: 12px; font-weight: 800; text-transform: uppercase; cursor: pointer; }
+
+    .board { flex: 1; display: flex; flex-direction: row; width: 100%; min-height: 0; }
+    .panel { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 12px 10px calc(16px + env(safe-area-inset-bottom)); min-height: 0; }
+    .panel.ao { background: var(--ao-bg); }
+    .panel.aka { background: var(--aka-bg); }
+
+    .competitor-name { font-size: 22px; font-weight: 800; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .competitor-tag { font-size: 11px; font-weight: 700; opacity: 0.85; text-transform: uppercase; }
+    .score { font-size: clamp(60px, 13vh, 106px); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+
+    .senshu-btn { width: 88%; max-width: 210px; padding: 10px 0; border-radius: 8px; border: 2px solid transparent; background: #fff; font-size: 14px; font-weight: 800; cursor: pointer; }
+    .ao .senshu-btn { color: var(--ao-btn); }
+    .aka .senshu-btn { color: var(--aka-btn); }
+    .senshu-btn.active { background: var(--gold); color: #111; border-color: #fff; }
+
+    .score-buttons { width: 90%; max-width: 220px; display: flex; flex-direction: column; gap: 8px; }
+    .pt-btn { width: 100%; padding: 11px 0; border: none; border-radius: 10px; color: #fff; font-size: 16px; font-weight: 800; cursor: pointer; }
+    .ao .pt-btn { background: var(--ao-btn); }
+    .aka .pt-btn { background: var(--aka-btn); }
+
+    .penalties { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .penalty-row { display: flex; gap: 6px; }
+    .pen-btn { width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.85); background: transparent; color: #fff; font-size: 12px; font-weight: 800; cursor: pointer; }
+    .pen-btn.active { background: #fff; color: #1c1d1f; border-color: var(--gold); }
+
+    @media (orientation: landscape) {
+      .top-bar { flex-direction: row; padding: 6px 14px; }
+      .top-row { width: auto; gap: 8px; }
+      .timer-controls { width: auto; gap: 8px; }
+      .timer-display { font-size: 32px; min-width: 104px; }
+      .action-row { width: auto; }
+      .panel { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto; padding: 8px 12px; }
+      .panel-header { grid-column: 1 / 2; grid-row: 1 / 4; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+      .score { font-size: clamp(50px, 21vh, 92px); }
+      .score-buttons { grid-column: 2 / 3; grid-row: 1 / 3; gap: 6px; }
+      .penalties { grid-column: 2 / 3; grid-row: 3 / 4; flex-direction: row; flex-wrap: wrap; }
+      .pen-btn { width: 36px; height: 36px; font-size: 11px; }
+    }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.82); display: none; align-items: center; justify-content: center; z-index: 9999; padding: 16px; }
+    .modal-backdrop.open { display: flex; }
+    .modal { background: #25272b; color: #fff; width: 100%; max-width: 370px; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; border: 1px solid rgba(255,255,255,0.12); }
+    .modal h2 { font-size: 18px; color: var(--gold); }
+    .setting-group { display: flex; flex-direction: column; gap: 6px; }
+    .text-input { width: 100%; padding: 11px 12px; border-radius: 8px; border: 1px solid #4e5054; background: #1c1d1f; color: #fff; font-size: 15px; }
+    .btn-primary { padding: 12px 18px; border-radius: 8px; border: none; background: var(--gold); color: #111; font-weight: 800; cursor: pointer; width: 100%; font-size: 15px; }
+    .btn-secondary { padding: 9px 14px; border-radius: 8px; border: 1px solid #676a70; background: transparent; color: #cfd3d8; font-weight: 700; cursor: pointer; width: 100%; font-size: 13px; }
+    .preset-row { display: flex; gap: 8px; }
+    .preset-btn { flex: 1; padding: 8px 0; border-radius: 8px; border: 1px solid #4e5054; background: #35373c; color: #fff; font-weight: 700; cursor: pointer; }
+    .export-btn { width: 100%; padding: 11px; border-radius: 8px; border: none; background: #1d6f42; color: #fff; font-size: 14px; font-weight: 800; cursor: pointer; }
+    .danger-btn { width: 100%; padding: 9px; border-radius: 8px; border: 1px solid #dc3644; background: transparent; color: #ff6b77; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .btn-close { padding: 8px 18px; border-radius: 8px; border: none; background: var(--gold); color: #111; font-weight: 800; cursor: pointer; }
+    .error-msg { color: #ff6b77; font-size: 12px; min-height: 16px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="top-bar">
+      <div class="top-row">
+        <button type="button" class="icon-btn" onclick="resetMatch()">&#8634;</button>
+        <div class="brand">
+          <img id="eventLogo" src="Kyudokan Logo BG Removed.png" alt="Bengal 2026 Logo" />
+          <div class="brand-text">
+            <span class="brand-title">Bengal 2026</span>
+            <span class="brand-sub">Kyudokan Bengal • Dec 27</span>
+          </div>
+        </div>
+        <button type="button" class="icon-btn" onclick="openSettings()">&#9881;</button>
+      </div>
+
+      <div class="timer-controls">
+        <button type="button" class="time-adj" onclick="adjustTime(-15)">&minus;</button>
+        <div class="timer-display" id="timerDisplay">01:00</div>
+        <button type="button" class="time-adj" onclick="adjustTime(15)">+</button>
+      </div>
+
+      <div class="action-row">
+        <button type="button" class="start-btn" id="startStopBtn" onclick="toggleTimer()">START</button>
+        <button type="button" class="save-end-btn" onclick="saveAndStop()">SAVE</button>
+      </div>
+    </header>
+
+    <main class="board">
+      <section class="panel ao">
+        <div class="panel-header">
+          <div class="competitor-tag">AO (Blue)</div>
+          <div class="competitor-name" id="aoNameDisplay">AO</div>
+          <div class="score" id="aoScore">0</div>
+          <button type="button" class="senshu-btn" id="aoSenshu" onclick="toggleSenshu('ao')">SENSHU</button>
+        </div>
+        <div class="score-buttons">
+          <button type="button" class="pt-btn" onclick="changeScore('ao', 1)">YUKO</button>
+          <button type="button" class="pt-btn" onclick="changeScore('ao', 2)">WAZA-ARI</button>
+          <button type="button" class="pt-btn" onclick="changeScore('ao', 3)">IPPON</button>
+          <button type="button" class="pt-btn" onclick="changeScore('ao', -1)">-1</button>
+        </div>
+        <div class="penalties" id="aoPenalties">
+          <div class="penalty-row">
+            <button type="button" class="pen-btn" onclick="togglePen(this)">CH1</button>
+            <button type="button" class="pen-btn" onclick="togglePen(this)">CH2</button>
+            <button type="button" class="pen-btn" onclick="togglePen(this)">CH3</button>
+          </div>
+          <div class="penalty-row">
+            <button type="button" class="pen-btn" onclick="togglePen(this)">HC</button>
+            <button type="button" class="pen-btn" onclick="togglePen(this)">H</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel aka">
+        <div class="panel-header">
+          <div class="competitor-tag">AKA (Red)</div>
+          <div class="competitor-name" id="akaNameDisplay">AKA</div>
+          <div class="score" id="akaScore">0</div>
+          <button type="button" class="senshu-btn" id="akaSenshu" onclick="toggleSenshu('aka')">SENSHU</button>
+        </div>
+        <div class="score-buttons">
+          <button type="button" class="pt-btn" onclick="changeScore('aka', 1)">YUKO</button>
+          <button type="button" class="pt-btn" onclick="changeScore('aka', 2)">WAZA-ARI</button>
+          <button type="button" class="pt-btn" onclick="changeScore('aka', 3)">IPPON</button>
+          <button type="button" class="pt-btn" onclick="changeScore('aka', -1)">-1</button>
+        </div>
+        <div class="penalties" id="akaPenalties">
+          <div class="penalty-row">
+            <button type="button" class="pen-btn" onclick="togglePen(this)">CH1</button>
+            <button type="button" class="pen-btn" onclick="togglePen(this)">CH2</button>
+            <button type="button" class="pen-btn" onclick="togglePen(this)">CH3</button>
+          </div>
+          <div class="penalty-row">
+            <button type="button" class="pen-btn" onclick="togglePen(this)">HC</button>
+            <button type="button" class="pen-btn" onclick="togglePen(this)">H</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop open" id="playerModal">
+    <div class="modal">
+      <h2>Bengal 2026 – Enter Players</h2>
+      <div class="setting-group">
+        <label for="aoInput">AO (Blue) Player Name</label>
+        <input type="text" id="aoInput" class="text-input" placeholder="Enter AO player name" />
+      </div>
+      <div class="setting-group">
+        <label for="akaInput">AKA (Red) Player Name</label>
+        <input type="text" id="akaInput" class="text-input" placeholder="Enter AKA player name" />
+      </div>
+      <div class="error-msg" id="playerError"></div>
+      <button type="button" class="btn-primary" id="confirmPlayersBtn">Start Match</button>
+      <button type="button" class="btn-secondary" id="quickStartBtn">Quick Start (AO vs AKA)</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <h2>Settings & Match History</h2>
+      <div class="setting-group">
+        <label>Default Match Duration</label>
+        <div class="preset-row">
+          <button type="button" class="preset-btn" onclick="setDuration(60)">1:00</button>
+          <button type="button" class="preset-btn" onclick="setDuration(90)">1:30</button>
+          <button type="button" class="preset-btn" onclick="setDuration(120)">2:00</button>
+          <button type="button" class="preset-btn" onclick="setDuration(180)">3:00</button>
+        </div>
+      </div>
+      <div class="setting-group">
+        <label id="historyCountLabel">Saved Matches: 0</label>
+        <button type="button" class="export-btn" onclick="exportScores()">Export All Scores (.xlsx / CSV)</button>
+        <button type="button" class="danger-btn" onclick="clearHistory()">Clear Saved History</button>
+      </div>
+      <div class="setting-group">
+        <label>Upload Custom Logo</label>
+        <input type="file" accept="image/*" id="logoUpload" onchange="handleLogoUpload(event)" />
+      </div>
+      <button type="button" class="btn-close" onclick="closeSettings()">Done</button>
+    </div>
+  </div>
+
+  <script>
+    let defaultDuration = 60, timeLeft = defaultDuration, timerInterval = null;
+    let scores = { ao: 0, aka: 0 }, players = { ao: '', aka: '' };
+    let matchReady = false, matchSaved = false, memoryHistory = [], lastTap = 0;
+    const HISTORY_KEY = 'kyudokan_match_history';
+
+    const timerDisplay = document.getElementById('timerDisplay');
+    const startStopBtn = document.getElementById('startStopBtn');
+    const eventLogo = document.getElementById('eventLogo');
+    const playerModal = document.getElementById('playerModal');
+    const aoInput = document.getElementById('aoInput');
+    const akaInput = document.getElementById('akaInput');
+    const playerError = document.getElementById('playerError');
+    const settingsModal = document.getElementById('settingsModal');
+    const historyCountLabel = document.getElementById('historyCountLabel');
+
+    function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    function safeRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+    const savedLogo = safeGet('kyudokan_logo');
+    if (savedLogo) eventLogo.src = savedLogo;
+
+    function getHistory() {
+      try { const raw = safeGet(HISTORY_KEY); if (raw) memoryHistory = JSON.parse(raw); } catch (e) {}
+      return memoryHistory;
+    }
+    function saveHistory(arr) { memoryHistory = arr; safeSet(HISTORY_KEY, JSON.stringify(arr)); }
+    function updateHistoryCount() { historyCountLabel.textContent = `Saved Matches: ${getHistory().length}`; }
+
+    function getPenalties(side) {
+      const active = [];
+      document.querySelectorAll(`#${side}Penalties .pen-btn.active`).forEach(b => active.push(b.textContent.trim()));
+      return active.length ? active.join(', ') : 'None';
+    }
+
+    function determineWinner() {
+      const aoS = document.getElementById('aoSenshu').classList.contains('active');
+      const akaS = document.getElementById('akaSenshu').classList.contains('active');
+      if (scores.ao > scores.aka) return players.ao || 'AO';
+      if (scores.aka > scores.ao) return players.aka || 'AKA';
+      if (aoS) return `${players.ao || 'AO'} (Senshu)`;
+      if (akaS) return `${players.aka || 'AKA'} (Senshu)`;
+      return 'Draw';
+    }
+
+    function saveCurrentMatch(showAlert = false) {
+      if (!matchReady || matchSaved) return;
+      const history = getHistory().slice();
+      const record = {
+        Match_No: history.length + 1,
+        Event: 'Bengal 2026',
+        Date_Time: new Date().toLocaleString(),
+        AO_Player: players.ao, AO_Score: scores.ao,
+        AO_Senshu: document.getElementById('aoSenshu').classList.contains('active') ? 'Yes' : 'No',
+        AO_Penalties: getPenalties('ao'),
+        AKA_Player: players.aka, AKA_Score: scores.aka,
+        AKA_Senshu: document.getElementById('akaSenshu').classList.contains('active') ? 'Yes' : 'No',
+        AKA_Penalties: getPenalties('aka'),
+        Winner: determineWinner()
+      };
+      history.push(record);
+      saveHistory(history);
+      matchSaved = true;
+      updateHistoryCount();
+      if (showAlert) alert(`Match saved! Winner: ${record.Winner}`);
+    }
+
+    function exportScores() {
+      const history = getHistory();
+      if (!history.length) { alert('No saved matches to export yet.'); return; }
+      if (typeof XLSX !== 'undefined') {
+        const ws = XLSX.utils.json_to_sheet(history);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Bengal 2026');
+        XLSX.writeFile(wb, 'Bengal_2026_Scores.xlsx');
+        return;
+      }
+      const headers = Object.keys(history[0]);
+      const csv = [headers.join(','), ...history.map(r => headers.map(h => `"${String(r[h] ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'Bengal_2026_Scores.csv'; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function clearHistory() {
+      if (confirm('Delete all saved match history?')) { saveHistory([]); safeRemove(HISTORY_KEY); updateHistoryCount(); }
+    }
+
+    function openPlayerModal() {
+      playerError.textContent = '';
+      aoInput.value = ''; akaInput.value = '';
+      playerModal.classList.add('open');
+    }
+
+    function applyPlayers(aoName, akaName) {
+      players.ao = aoName; players.aka = akaName;
+      document.getElementById('aoNameDisplay').textContent = aoName;
+      document.getElementById('akaNameDisplay').textContent = akaName;
+      matchReady = true; matchSaved = false;
+      playerModal.classList.remove('open');
+      playerModal.style.display = 'none';
+    }
+
+    function confirmPlayers() {
+      const now = Date.now();
+      if (now - lastTap < 350) return;
+      lastTap = now;
+      const aoName = (aoInput.value || '').trim();
+      const akaName = (akaInput.value || '').trim();
+      if (!aoName || !akaName) { playerError.textContent = 'Enter both names or tap Quick Start.'; return; }
+      applyPlayers(aoName, akaName);
+    }
+
+    function quickStart() {
+      const now = Date.now();
+      if (now - lastTap < 350) return;
+      lastTap = now;
+      applyPlayers('AO', 'AKA');
+    }
+
+    const confirmBtn = document.getElementById('confirmPlayersBtn');
+    const quickBtn = document.getElementById('quickStartBtn');
+    confirmBtn.addEventListener('click', confirmPlayers);
+    confirmBtn.addEventListener('touchend', (e) => { e.preventDefault(); confirmPlayers(); }, { passive: false });
+    quickBtn.addEventListener('click', quickStart);
+    quickBtn.addEventListener('touchend', (e) => { e.preventDefault(); quickStart(); }, { passive: fals<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <title>Bengal Budo 2026 - Kyudokan Bengal Scoreboard</title>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
